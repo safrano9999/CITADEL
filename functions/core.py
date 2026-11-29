@@ -331,6 +331,9 @@ def build_dashboard() -> dict:
         default_mode = provider_order[0] if provider_order else "localhost"
 
     default_refresh = int(ui_cfg.get("default_refresh_seconds") or 0)
+    appearance = _read_json(DATA_DIR / "appearance.json", {})
+    opacity = appearance.get("tile_background_opacity") if isinstance(appearance, dict) else None
+    tile_background_opacity = opacity if type(opacity) is int and 0 <= opacity <= 100 else 60
 
     # Last scan timestamp
     last_scan = None
@@ -413,6 +416,7 @@ def build_dashboard() -> dict:
     http_tiles.sort(key=lambda tile: (not tile["featured"], _service_port(tile)))
 
     return {
+        "tile_background_opacity": tile_background_opacity,
         "http_tiles": http_tiles,
         "other_ports": other_ports,
         "alerts": providers["alerts"],

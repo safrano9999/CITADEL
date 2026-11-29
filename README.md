@@ -201,9 +201,10 @@ To set a fixed dashboard background, mount an image file read-only, for example:
 Volume=/absolute/path/photo.webp:/opt/safrano9999/CITADEL/assets/background.webp:ro
 ```
 
-Use the corresponding extension for JPEG or PNG. With a background image present,
-the dashboard shows a tile opacity slider. The white tile background starts at
-60% opacity, and logos remain fully opaque.
+Use the corresponding extension for JPEG or PNG. The white tile background
+defaults to 60% opacity. To adjust it, set `{"tile_background_opacity": 60}`
+in `CITADEL_DATA/appearance.json` to an integer from 0 through 100, then
+refresh the page. The logos retain full opacity.
 
 Cloudflare has no volume and no persistent ID ledger. Its `routes.json` is
 disposable dashboard output and is excluded from the shared state mount.
