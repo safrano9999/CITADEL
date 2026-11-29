@@ -6,11 +6,11 @@
 <title>CITADEL</title>
 <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
 <link rel="stylesheet" href="/assets/theme.css?v=20261127-outline">
-<link rel="stylesheet" href="/assets/style.css?v=20261129-glass-surfaces">
+<link rel="stylesheet" href="/assets/style.css?v=20261129-backgrounds">
 <script defer src="/assets/tile-titles.js"></script>
 </head>
 <body
-    {% if data.background_image %}class="has-background" style="--dashboard-image: url('/assets/{{ data.background_image }}'); --tile-background-opacity: {{ data.tile_background_opacity }}%"{% endif %}
+    {% if data.background_image %}class="has-background" style="--dashboard-image: url('{{ data.background_image }}')"{% endif %}
     data-default-mode="{{ data.default_mode|e }}"
 >
 

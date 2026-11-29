@@ -195,16 +195,18 @@ generated files/socket. Both the host and Alpine/Fedora/uCore read and write
 file symlinks or migration fallbacks. Setup creates the directories; application code is never
 covered by the mount. Named volumes remain
 possible by changing `container.conf`, but are then separate from host state.
-To set a fixed dashboard background, mount an image file read-only, for example:
+The dashboard picks a random background on each page load from the images in
+`CITADEL_DATA/backgrounds/`. Place PNG, JPEG, WebP or AVIF files directly in
+that directory. To use an existing collection, add a read-only Quadlet bind:
 
 ```ini
-Volume=/absolute/path/photo.webp:/opt/safrano9999/CITADEL/assets/background.webp:ro
+Volume=/absolute/path/photos:/opt/safrano9999/CITADEL/CITADEL_DATA/backgrounds:ro
 ```
 
-Use the corresponding extension for JPEG or PNG. The white tile background
-defaults to 60% opacity. To adjust it, set `{"tile_background_opacity": 60}`
-in `CITADEL_DATA/appearance.json` to an integer from 0 through 100, then
-refresh the page. The logos retain full opacity.
+The background stays fixed while scrolling. Tile and listening-port surfaces
+use 65% white, the header uses 75% white, and logos use full opacity.
+When the directory has no images, an existing single-file mount at
+`assets/background.{webp,jpg,jpeg,png}` still works. Both mounts are optional.
 
 Cloudflare has no volume and no persistent ID ledger. Its `routes.json` is
 disposable dashboard output and is excluded from the shared state mount.

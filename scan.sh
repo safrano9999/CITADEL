@@ -315,16 +315,19 @@ body_is_html() {
 is_openai_v1() {
     local url="$1" ssl="$2" body status
     body="$(mktemp)"
-    status="$(curl -s "${CURL_USER_AGENT_ARGS[@]}" $ssl --max-time 3 -o "$body" -w "%{http_code}" "${url}/v1/models" 2>/dev/null || echo 000)"
-    if [[ "$status" != "000" ]] && python3 - "$body" <<'PY'
+    status="$(curl -s "${CURL_USER_AGENT_ARGS[@]}" $ssl "${PAGE_TIMEOUT[@]}" --max-filesize "$MAX_FETCH_BYTES" \
+        -o "$body" -w "%{http_code}" "${url}/v1/models" 2>/dev/null || echo 000)"
+    if [[ "$status" == "200" ]] && PYTHONPATH="$FUNCTIONS_DIR" python3 - "$body" <<'PY'
 import json
 import sys
+from scan_policy import is_openai_model_list
 
 try:
-    payload = json.load(open(sys.argv[1], encoding="utf-8"))
-except Exception:
-    raise SystemExit(1)
-raise SystemExit(0 if isinstance(payload, dict) and ("data" in payload or "error" in payload) else 1)
+    with open(sys.argv[1], encoding="utf-8") as response:
+        valid = is_openai_model_list(json.load(response))
+except (OSError, ValueError, RecursionError):
+    valid = False
+raise SystemExit(0 if valid else 1)
 PY
     then
         rm -f "$body"

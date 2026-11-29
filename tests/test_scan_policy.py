@@ -30,6 +30,15 @@ class ScanPolicyTests(unittest.TestCase):
         self.assertTrue(is_browser_page("<html><title>MCP dashboard</title><body>Real browser UI</body></html>"))
         self.assertTrue(is_browser_page("<!-- <meta name='citadel-page-role' content='mcp-discovery'> --><html>App</html>"))
 
+    def test_openai_model_list_requires_model_records(self):
+        valid = {"object": "model", "id": "example"}
+        self.assertTrue(scan_policy.is_openai_model_list({"object": "list", "data": [valid]}))
+        self.assertTrue(scan_policy.is_openai_model_list({"object": "list", "data": []}))
+        for payload in ({"error": "authentication required"}, {"data": [valid]},
+                        {"object": "list", "data": {}}, {"object": "list", "data": [{"id": "service"}]}):
+            with self.subTest(payload=payload):
+                self.assertFalse(scan_policy.is_openai_model_list(payload))
+
     def test_same_instance_https_hides_tile_not_backend(self):
         with patch.object(scan_policy, "probe_webui_instance", return_value=self.instance):
             rows, hidden = hide_webui_http(self.listeners, 11000)

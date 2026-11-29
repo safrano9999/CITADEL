@@ -34,6 +34,17 @@ def is_browser_page(html: str) -> bool:
     return not parser.discovery_page
 
 
+def is_openai_model_list(payload: Any) -> bool:
+    if not isinstance(payload, dict) or payload.get("object") != "list":
+        return False
+    models = payload.get("data")
+    return isinstance(models, list) and all(
+        isinstance(model, dict) and model.get("object") == "model"
+        and isinstance(model.get("id"), str) and model["id"].strip()
+        for model in models
+    )
+
+
 def existing_icon(directory: str | Path, port: int) -> str:
     """Logos survive independently of ephemeral scan metadata."""
     for extension in ("png", "svg", "webp", "gif", "ico", "jpeg", "jpg"):

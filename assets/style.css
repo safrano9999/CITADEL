@@ -69,11 +69,11 @@ body {
 
 .has-background .tile,
 .has-background .other-wrap {
-  background: rgb(255 255 255 / var(--tile-background-opacity, 60%));
+  background: rgb(255 255 255 / 65%);
 }
 
 .has-background .site-header {
-  background: rgb(255 255 255 / min(100%, calc(var(--tile-background-opacity, 60%) + 10%)));
+  background: rgb(255 255 255 / 75%);
 }
 
 .has-background .other-table th {

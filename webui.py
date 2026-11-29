@@ -11,6 +11,7 @@ import threading
 import time
 from collections import OrderedDict, deque
 from pathlib import Path
+from urllib.parse import quote
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "functions"))
 
@@ -134,6 +135,8 @@ class InstanceIdentifiedFastAPI(FastAPI):
         async def identify_response(message: Message) -> None:
             if message["type"] == "http.response.start":
                 MutableHeaders(scope=message)["X-Citadel-Instance"] = _instance_id
+                if scope.get("path") == "/":
+                    MutableHeaders(scope=message)["Cache-Control"] = "no-store"
                 if scope.get("path", "").startswith("/icons/"):
                     headers = MutableHeaders(scope=message)
                     headers["X-Content-Type-Options"] = "nosniff"
@@ -166,13 +169,38 @@ def favicon_svg():
     return FileResponse(core.BASE_DIR / "citadel.svg", media_type="image/svg+xml")
 
 
+def is_background_file(path: Path) -> bool:
+    return (not path.name.startswith(".") and path.suffix.lower() in {".png", ".webp", ".jpeg", ".jpg", ".avif"}
+            and not path.is_symlink() and path.is_file())
+
+
+def dashboard_background() -> str | None:
+    directory = core.DATA_DIR / "backgrounds"
+    try:
+        images = [path.name for path in directory.iterdir() if is_background_file(path)]
+    except (FileNotFoundError, NotADirectoryError, PermissionError):
+        images = []
+    if images:
+        return "/backgrounds/" + quote(secrets.choice(images), safe="")
+    for name in ("background.webp", "background.jpg", "background.jpeg", "background.png"):
+        if (core.BASE_DIR / "assets" / name).is_file():
+            return "/assets/" + name
+    return None
+
+
+@app.api_route("/backgrounds/{filename}", methods=["GET", "HEAD"])
+def background_file(filename: str):
+    path = core.DATA_DIR / "backgrounds" / filename
+    if filename != path.name or not is_background_file(path):
+        raise HTTPException(404, "Background image not found")
+    return FileResponse(path, headers={"X-Content-Type-Options": "nosniff"})
+
+
 @app.get("/", response_class=HTMLResponse)
 def index():
     data = core.build_dashboard()
     data["edit_token_required"] = bool(_configured_edit_token())
-    data["background_image"] = next((name for name in (
-        "background.webp", "background.jpg", "background.jpeg", "background.png"
-    ) if (core.BASE_DIR / "assets" / name).is_file()), None)
+    data["background_image"] = dashboard_background()
     return _jinja.get_template("index.html").render(
         data=data,
     )

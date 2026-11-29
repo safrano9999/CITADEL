@@ -1,10 +1,30 @@
 import unittest
 from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 import webui
 
 
 class WebUiScanBoundaryTests(unittest.TestCase):
+    def test_backgrounds_use_only_public_image_files_and_encode_names(self):
+        with TemporaryDirectory() as tmp, patch.object(webui.core, "DATA_DIR", Path(tmp)), patch.object(webui.core, "BASE_DIR", Path(tmp)):
+            self.assertIsNone(webui.dashboard_background())
+            folder = Path(tmp) / "backgrounds"
+            folder.mkdir()
+            for name in ("one.png", "photo '2'.JPEG", "notes.txt", ".hidden.png"):
+                (folder / name).touch()
+            (folder / "alias.png").symlink_to(folder / "notes.txt")
+            (folder / "directory.png").mkdir()
+            with patch.object(webui.secrets, "choice", return_value="photo '2'.JPEG") as choose:
+                self.assertEqual(webui.dashboard_background(), "/backgrounds/photo%20%272%27.JPEG")
+                self.assertCountEqual(choose.call_args.args[0], ["one.png", "photo '2'.JPEG"])
+            self.assertEqual(webui.background_file("one.png").path, folder / "one.png")
+            for name in (".hidden.png", "alias.png", "../one.png", "notes.txt", "missing.png"):
+                with self.subTest(name=name), self.assertRaises(webui.HTTPException) as err:
+                    webui.background_file(name)
+                self.assertEqual(err.exception.status_code, 404)
+
     def test_scan_endpoint_is_not_exposed(self):
         paths = {route.path for route in webui.app.routes}
         self.assertNotIn("/api/scan", paths)

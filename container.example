@@ -26,6 +26,10 @@ TAILSCALE_VOLUMES=${CONTAINER_NAME}-tailscale:/opt/safrano9999/CITADEL/CITADEL_T
 #default-preset: ./CITADEL_DATA:/opt/safrano9999/CITADEL/CITADEL_DATA:z
 CITADEL_VOLUMES=./CITADEL_DATA:/opt/safrano9999/CITADEL/CITADEL_DATA:z
 
+# Optional read-only dashboard photos. Set this to an absolute bind, for example
+# /srv/photos:/opt/safrano9999/CITADEL/CITADEL_DATA/backgrounds:ro
+CITADEL_BACKGROUND_VOLUMES=
+
 # May be blank for a mounted host Tailscale socket or TS_USERSPACE=1.
 CITADEL_CAPABILITIES=NET_ADMIN,NET_RAW
 CITADEL_DEVICES=/dev/net/tun
