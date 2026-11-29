@@ -23,7 +23,7 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 from starlette.datastructures import MutableHeaders
 from starlette.types import Message, Receive, Scope, Send
 
-from python_header import get, get_port  # noqa: F401
+from python_header import get, get_int, get_port  # noqa: F401
 
 import availability
 import core
@@ -201,6 +201,8 @@ def index():
     data = core.build_dashboard()
     data["edit_token_required"] = bool(_configured_edit_token())
     data["background_image"] = dashboard_background()
+    opacity = get_int("CITADEL_TILE_BACKGROUND_OPACITY", 65)
+    data["tile_background_opacity"] = opacity if 0 <= opacity <= 100 else 65
     return _jinja.get_template("index.html").render(
         data=data,
     )

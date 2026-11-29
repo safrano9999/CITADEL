@@ -204,7 +204,8 @@ Volume=/absolute/path/photos:/opt/safrano9999/CITADEL/CITADEL_DATA/backgrounds:r
 ```
 
 The background stays fixed while scrolling. Tile and listening-port surfaces
-use 65% white, the header uses 75% white, and logos use full opacity.
+default to 65% white. Set `CITADEL_TILE_BACKGROUND_OPACITY` to a whole percentage
+from 0 (transparent) to 100 (opaque). The header uses 75% white and logos use full opacity.
 When the directory has no images, an existing single-file mount at
 `assets/background.{webp,jpg,jpeg,png}` still works. Both mounts are optional.
 
@@ -289,6 +290,7 @@ renders provider buttons, and can run the configured scanner.
 | `CITADEL_WEBUI_SOCKET` | empty | Optional absolute socket path for Unix transport |
 | `FASTAPI_HOST` | `127.0.0.1` | Dashboard bind address |
 | `CITADEL_WEBUI_PORT` | `11000` | Dashboard port |
+| `CITADEL_TILE_BACKGROUND_OPACITY` | `65` | White background opacity of tiles and the listening ports table over a dashboard image (0–100%) |
 | `CITADEL_HIDE_HTTP_WEBUI_DUPE` | `1` | Hide this WebUI's HTTP tile only while the same instance also responds successfully over HTTPS |
 | `CADDYFILE_START` | empty | First generated HTTPS frontend port; empty/0 disables export |
 | `CADDYFILE_STEPS` | `1` | Explicit positive increment retains assignments; empty/blank uses 1 and rebuilds assignments each scan |
