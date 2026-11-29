@@ -63,6 +63,29 @@ body {
   min-height: 100vh;
 }
 
+.has-background {
+  background: var(--paper) var(--dashboard-image) center / cover no-repeat fixed;
+}
+
+.has-background .tile {
+  background: rgb(255 255 255 / var(--tile-background-opacity, 60%));
+}
+
+.has-background .tile.no-link > :is(.tile-icon, .tile-icon-placeholder) {
+  opacity: 1;
+}
+
+.tile-opacity-control {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 2px 6px;
+  align-items: center;
+  font-size: .75rem;
+}
+
+.tile-opacity-control input { grid-column: span 2; width: 8rem; }
+.tile-opacity-control output { text-align: right; font-variant-numeric: tabular-nums; }
+
 .site-header {
   margin: 16px 22px 0;
   padding: 14px 18px;

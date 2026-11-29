@@ -6,10 +6,11 @@
 <title>CITADEL</title>
 <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
 <link rel="stylesheet" href="/assets/theme.css?v=20261127-outline">
-<link rel="stylesheet" href="/assets/style.css?v=20261128-fit-titles">
+<link rel="stylesheet" href="/assets/style.css?v=20261129-background">
 <script defer src="/assets/tile-titles.js"></script>
 </head>
 <body
+    {% if data.background_image %}class="has-background" style="--dashboard-image: url('/assets/{{ data.background_image }}')"{% endif %}
     data-default-mode="{{ data.default_mode|e }}"
 >
 
@@ -39,6 +40,12 @@
             <small id="mode-default-hint">Saved default: -</small>
         </label>
 
+        {% if data.background_image %}
+        <label class="tile-opacity-control" for="tile-opacity">
+            Tile opacity <output id="tile-opacity-value" for="tile-opacity">60%</output>
+            <input id="tile-opacity" type="range" min="0" max="100" step="5" value="60">
+        </label>
+        {% endif %}
         <button id="availability-btn" class="btn-default" type="button">Check availability</button>
         <button id="page-refresh-btn" class="btn-default" type="button">Refresh</button>
         <a class="btn-default" href="/cloudflare-api">API Access</a>
@@ -160,6 +167,17 @@
 
 
 <script>
+const opacitySlider = document.getElementById('tile-opacity');
+if (opacitySlider) {
+  const output = document.getElementById('tile-opacity-value');
+  function showOpacity() {
+    output.value = opacitySlider.value + '%';
+    document.body.style.setProperty('--tile-background-opacity', output.value);
+  }
+  opacitySlider.addEventListener('input', showOpacity);
+  showOpacity();
+}
+
 const modeSel = document.getElementById('route-mode-sel');
 const saveDefaultBtn = document.getElementById('save-default-btn');
 const pageRefreshBtn = document.getElementById('page-refresh-btn');

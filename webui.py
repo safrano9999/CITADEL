@@ -170,6 +170,9 @@ def favicon_svg():
 def index():
     data = core.build_dashboard()
     data["edit_token_required"] = bool(_configured_edit_token())
+    data["background_image"] = next((name for name in (
+        "background.webp", "background.jpg", "background.jpeg", "background.png"
+    ) if (core.BASE_DIR / "assets" / name).is_file()), None)
     return _jinja.get_template("index.html").render(
         data=data,
     )

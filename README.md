@@ -195,6 +195,16 @@ generated files/socket. Both the host and Alpine/Fedora/uCore read and write
 file symlinks or migration fallbacks. Setup creates the directories; application code is never
 covered by the mount. Named volumes remain
 possible by changing `container.conf`, but are then separate from host state.
+To set a fixed dashboard background, mount an image file read-only, for example:
+
+```ini
+Volume=/absolute/path/photo.webp:/opt/safrano9999/CITADEL/assets/background.webp:ro
+```
+
+Use the corresponding extension for JPEG or PNG. With a background image present,
+the dashboard shows a tile opacity slider. The white tile background starts at
+60% opacity, and logos remain fully opaque.
+
 Cloudflare has no volume and no persistent ID ledger. Its `routes.json` is
 disposable dashboard output and is excluded from the shared state mount.
 A missing filter file is not required for WebUI startup; the scan creates an
