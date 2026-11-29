@@ -5,6 +5,7 @@
   {"match": "Sup(?:a|er)base API Gateway", "title": "Superbase API Gateway", "icon": "supabase.svg", "probe": {"path": "/auth/v1/.well-known/openid-configuration", "url_paths": {"issuer": "/auth/v1", "token_endpoint": "/auth/v1/oauth/token", "jwks_uri": "/auth/v1/.well-known/jwks.json"}}},
   {"match": "(?:Welcome to nginx!|nginx)", "title": "Nginx", "icon": "nginx.webp"},
   {"match": "(?:Sign in [-–—] )?Matomo", "title": "Matomo"},
+  {"match": "rclone(?: WebDAV(?: Server)?)?", "process": "rclone", "title": "rclone", "icon": "rclone.png"},
   {"match": "Text Embeddings(?: · BGE-M3)?", "icon": "bge-m3.svg"},
   {"match": "CUPS Web", "icon": "cups.png"},
   {"match": "(?:Tika|Welcome to the Apache Tika(?: [0-9]+(?:[.][0-9]+)*)? Server)", "title": "Tika", "icon": "tika.png"},

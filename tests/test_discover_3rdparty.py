@@ -77,3 +77,12 @@ class ThirdPartyMetadataTests(unittest.TestCase):
             "endpoint:http:12001": {"name": "Hermes Agent API"},
             "endpoint:http:12002": {"name": "Superbase API Gateway", "icon": "assets/3rd-party/supabase.svg"},
         })
+
+    def test_rclone_matches_product_title_or_process(self):
+        root = Path(__file__).resolve().parents[1]
+        rules = load_rules(root / "extensions/enabled/discover-3rdparty", root)
+        services = [{"title": "Rclone WebDAV Server"}, {"title": "HTTP Service", "process": "rclone"},
+                    {"title": "WebDAV", "process": "other"}]
+        fields = {"name": "rclone", "icon": "assets/3rd-party/rclone.png"}
+        self.assertEqual(match_tiles(services, rules),
+                         {"Rclone WebDAV Server": fields, "process:rclone": fields})
