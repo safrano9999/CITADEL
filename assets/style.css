@@ -67,8 +67,17 @@ body {
   background: var(--paper) var(--dashboard-image) center / cover no-repeat fixed;
 }
 
-.has-background .tile {
+.has-background .tile,
+.has-background .other-wrap {
   background: rgb(255 255 255 / var(--tile-background-opacity, 60%));
+}
+
+.has-background .site-header {
+  background: rgb(255 255 255 / min(100%, calc(var(--tile-background-opacity, 60%) + 10%)));
+}
+
+.has-background .other-table th {
+  background: transparent;
 }
 
 .has-background .tile.no-link > :is(.tile-icon, .tile-icon-placeholder) {
