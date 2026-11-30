@@ -4,6 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 from http.client import HTTPException
 from http.cookiejar import CookieJar
 import json
+import re
 import socket
 import ssl
 from time import monotonic
@@ -11,7 +12,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urljoin, urlsplit
 from urllib.request import HTTPCookieProcessor, HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
-from python_header import get_int
+from python_header import get, get_int
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -22,15 +23,45 @@ class NoRedirect(HTTPRedirectHandler):
 _workers = ThreadPoolExecutor(max_workers=6, thread_name_prefix="citadel-availability")
 
 
+DEFAULT_FALLBACK_PATHS = "/health,/ready,/healthz,/readyz,/healthy,/livez"
+
+
 def tile_urls(dashboard, mode, ports):
+    other_ports = {str(row["port"]) for row in dashboard.get("other_ports", [])}
     for tile in dashboard["http_tiles"]:
         port = str(tile["port"])
-        if port not in ports:
+        if port not in ports or port in other_ports:
             continue
         links = tile.get("interface_links", {}).get(mode, [])
         url = links[0]["url"] if links else tile["provider_urls"].get(mode)
         if url:
             yield port, url
+
+
+def request_page(opener, url, deadline):
+    remaining = deadline - monotonic()
+    if remaining <= 0:
+        raise TimeoutError
+    request = Request(url, headers={"User-Agent": "CITADEL-Availability/1", "Accept": "*/*"})
+    try:
+        return opener.open(request, timeout=remaining)
+    except HTTPError as error:
+        return error
+
+
+def healthy_fallback(url, opener, deadline):
+    origin = urlsplit(url)
+    visited = {origin.path or "/"} if not origin.query else set()
+    for entry in get("CITADEL_CHECK_FALLBACK_PATHS", DEFAULT_FALLBACK_PATHS).split(","):
+        path = entry.strip()
+        if path in visited or not re.fullmatch(r"/(?!/)[A-Za-z0-9._~/-]*", path):
+            continue
+        visited.add(path)
+        target = origin._replace(path=path, query="", fragment="").geturl()
+        with request_page(opener, target, deadline) as response:
+            if response.status == 200 and response.headers.get("cf-mitigated", "").lower() != "challenge":
+                return path
+    return None
 
 
 def probe(url):
@@ -44,15 +75,7 @@ def probe(url):
         if initial.scheme not in {"https", "http"} or not initial.hostname or initial.username is not None:
             return "down", "Invalid indexed service URL"
         for _ in range(6):
-            request = Request(url, headers={"User-Agent": "CITADEL-Availability/1", "Accept": "*/*"})
-            try:
-                remaining = deadline - monotonic()
-                if remaining <= 0:
-                    raise TimeoutError
-                response = opener.open(request, timeout=remaining)
-            except HTTPError as error:
-                response = error
-            with response:
+            with request_page(opener, url, deadline) as response:
                 code = response.status
                 detail = f"HTTP {code} {response.reason or ''}".rstrip()
                 if response.headers.get("cf-mitigated", "").lower() == "challenge":
@@ -80,6 +103,10 @@ def probe(url):
                         if b'password' in sample and b'<form' in sample:
                             return "auth", f"{detail} — login form"
                     return "up", detail
+                if code == 404:
+                    path = healthy_fallback(url, opener, deadline)
+                    if path:
+                        return "up", f"{path}: HTTP 200 OK ({urlsplit(url).path or '/'}: {detail})"
                 return "down", detail
         return "down", "Redirect limit exceeded"
     except (URLError, OSError, HTTPException, ValueError) as error:

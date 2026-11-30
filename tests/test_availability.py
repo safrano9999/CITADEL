@@ -11,8 +11,11 @@ from functions import availability
 
 class Routes(BaseHTTPRequestHandler):
     def do_GET(self):
+        self.server.requests.append(self.path)
         routes = {
             "/": (200, {}),
+            "/readyz": (200, {}),
+            "/healthz": (302, {"Location": "/readyz"}),
             "/access": (302, {"Location": "https://team.cloudflareaccess.com/cdn-cgi/access/login/firefly"}),
             "/unrelated": (302, {"Location": "https://example.org/"}),
             "/challenge": (403, {"cf-mitigated": "challenge"}),
@@ -21,7 +24,7 @@ class Routes(BaseHTTPRequestHandler):
             "/start": (302, {"Location": "/login", "Set-Cookie": "visit=1; Path=/"}),
             "/login": (200, {}) if self.headers.get("Cookie") == "visit=1" else (302, {"Location": "/login"}),
         }
-        code, headers = routes[self.path]
+        code, headers = routes.get(self.path, (404, {}))
         self.send_response(code)
         for key, value in headers.items():
             self.send_header(key, value)
@@ -35,11 +38,44 @@ class AvailabilityTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         server = ThreadingHTTPServer(("127.0.0.1", 0), Routes)
+        server.requests = []
+        cls.requests = server.requests
         cls.url = f"http://127.0.0.1:{server.server_port}"
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         cls.addClassCleanup(server.server_close)
         cls.addClassCleanup(server.shutdown)
+
+    def setUp(self):
+        self.requests.clear()
+
+    def test_fallbacks_stop_on_first_direct_success_and_report_original_path(self):
+        self.assertEqual(availability.probe(self.url + "/ui?view=1"),
+                         ("up", "/readyz: HTTP 200 OK (/ui: HTTP 404 Not Found)"))
+        self.assertEqual(self.requests, ["/ui?view=1", "/health", "/ready", "/healthz", "/readyz"])
+
+    def test_blank_disables_fallbacks_and_primary_results_other_than_404_stop(self):
+        with patch.dict(os.environ, {"CITADEL_CHECK_FALLBACK_PATHS": ""}):
+            self.assertEqual(availability.probe(self.url + "/missing"), ("down", "HTTP 404 Not Found"))
+        for path in ("/", "/down", "/auth"):
+            availability.probe(self.url + path)
+        self.assertEqual(self.requests, ["/missing", "/", "/down", "/auth"])
+
+    def test_custom_paths_stay_on_origin_and_skip_duplicates(self):
+        paths = "//example.org/x, https://example.org/y, /missing, /custom, /custom, /readyz"
+        with patch.dict(os.environ, {"CITADEL_CHECK_FALLBACK_PATHS": paths}):
+            self.assertEqual(availability.probe(self.url + "/missing")[0], "up")
+        self.assertEqual(self.requests, ["/missing", "/custom", "/readyz"])
+
+    def test_other_listening_ports_never_send_requests(self):
+        dashboard = {"http_tiles": [{"port": 8001, "provider_urls": {"local": self.url + "/missing"}}],
+                     "other_ports": [{"port": 53}, {"port": 8001}]}
+        async def collect():
+            targets = availability.tile_urls(dashboard, "local", {"53", "8001"})
+            return [chunk async for chunk in availability.stream(targets)]
+        self.assertEqual(asyncio.run(collect()), ["event: done\ndata: {}\n\n"])
+        self.assertEqual(self.requests, [])
+        self.assertEqual(dashboard["other_ports"], [{"port": 53}, {"port": 8001}])
 
     def test_hover_details_and_access_boundaries(self):
         for path, state, detail in [
