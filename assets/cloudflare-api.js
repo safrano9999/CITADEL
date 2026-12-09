@@ -4,9 +4,9 @@
   let token = "", revision = "", rows = [], dirty = false, generation = 0;
   let editVersion = 0;
   const status = message => { byId("access-status").textContent = message; };
-  async function api(method, body) {
+  async function api(method, body, path = "/api/cloudflare/access") {
     const requestedGeneration = generation;
-    const response = await fetch("/api/cloudflare/access", {
+    const response = await fetch(path, {
       method, cache: "no-store", credentials: "same-origin", redirect: "error",
       headers: { "X-Citadel-Token": token, ...(body ? { "Content-Type": "application/json" } : {}) },
       ...(body ? { body: JSON.stringify(body) } : {}),
@@ -36,13 +36,33 @@
     status("Unsaved changes.");
   }
 
-  function addGrant(body, entry = "", pairedClient = "") {
+  function addGrant(body, routeId, entry = "", pairedClient = "") {
     const tr = byId("grant-row").content.firstElementChild.cloneNode(true);
     const email = tr.querySelector('[data-field="email"]');
     const client = tr.querySelector('[data-field="client"]');
     const backend = tr.querySelector('[data-field="backend"]');
     const [identity, target = ""] = entry.split(";").map(value => value.trim());
     (identity.includes("@") ? email : client).value = identity;
+    const disconnect = tr.querySelector('[data-action="disconnect"]');
+    tr.dataset.savedEmail = email.value.toLowerCase();
+    function syncDisconnect() {
+      disconnect.hidden = !tr.dataset.savedEmail || email.value.trim().toLowerCase() !== tr.dataset.savedEmail;
+    }
+    syncDisconnect();
+    email.addEventListener("input", syncDisconnect);
+    disconnect.addEventListener("click", async () => {
+      const address = tr.dataset.savedEmail;
+      if (!address || !window.confirm(`Disconnect all Cloudflare Access sessions for ${address} across this account? The email can sign in again. Route grants and fixed bearers stay active.`)) return;
+      disconnect.disabled = true;
+      try {
+        await api("POST", { email: address }, `/api/cloudflare/access/${encodeURIComponent(routeId)}/disconnect`);
+        if (tr.isConnected) status(`Cloudflare accepted the disconnect for ${address}.` + (dirty ? " Unsaved changes." : ""));
+      } catch (error) {
+        if (tr.isConnected && error.name !== "AbortError") status(error.message);
+      } finally {
+        disconnect.disabled = false;
+      }
+    });
     if (pairedClient) client.value = pairedClient;
     backend.value = target;
     for (const field of [client, backend]) {
@@ -140,11 +160,11 @@
         const [identity, backend] = entries[index].trim().split(";").map(part => part.trim());
         const [next, nextBackend] = (entries[index + 1] || "").split(";").map(part => part.trim());
         const paired = identity.includes("@") && next && !next.includes("@") && backend === nextBackend;
-        addGrant(body, entries[index], paired ? next : "");
+        addGrant(body, route.id, entries[index], paired ? next : "");
         if (paired) index++;
       }
       editor.querySelector('[data-action="add"]').addEventListener("click", () => {
-        addGrant(body).focus();
+        addGrant(body, route.id).focus();
         markChanged();
       });
       card.append(heading, identity, evidence, editor);
@@ -175,6 +195,14 @@
       const saved = Object.fromEntries(rows.map(row => [row.id, entriesFor(row)]));
       const data = await api("PUT", { revision, routes: saved });
       revision = data.revision;
+      for (const row of rows) {
+        const emails = new Set(saved[row.id].split(",").map(entry => entry.split(";")[0].trim().toLowerCase()).filter(id => id.includes("@")));
+        for (const tr of row.body.rows) {
+          const address = tr.querySelector('[data-field="email"]').value.trim().toLowerCase();
+          tr.dataset.savedEmail = emails.has(address) ? address : "";
+          tr.querySelector('[data-action="disconnect"]').hidden = !tr.dataset.savedEmail;
+        }
+      }
       dirty = editVersion !== savedVersion;
       status(dirty ? "Saved; additional edits remain unsaved."
         : "Saved. Changes take effect after the next full scan.");

@@ -972,6 +972,11 @@ must mount this optional file at the repository root, alongside the ignore file.
    to Cloudflare. The page reports pending changes until that snapshot has been
    reconciled successfully. `--add` does not replace deployed grants.
 
+The **❌ Disconnect** button beside a saved OAuth email disconnects its Cloudflare Access
+sessions across the configured account immediately. Confirm the address in the
+dialog. The email can sign in again with OTP. Route grants, fixed bearers and
+device registrations stay in place. This action does not require a scan.
+
 In the JSON file, a comma separates grants and a semicolon separates paired values.
 
 | Entry | Client sends | Worker forwards to backend |

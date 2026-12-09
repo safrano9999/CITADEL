@@ -7,8 +7,8 @@
   <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
   <link rel="stylesheet" href="/assets/theme.css">
   <link rel="stylesheet" href="/assets/style.css">
-  <link rel="stylesheet" href="/assets/cloudflare-api.css">
-  <script src="/assets/cloudflare-api.js" defer></script>
+  <link rel="stylesheet" href="/assets/cloudflare-api.css?v=disconnect-1">
+  <script src="/assets/cloudflare-api.js?v=disconnect-1" defer></script>
 </head>
 <body>
 <header class="site-header">
@@ -32,7 +32,10 @@
     <p>An OAuth email and a client bearer each grant access independently. Both can use the same backend bearer. Leave the backend bearer empty to forward the client bearer or use email login without a backend token.</p>
     <template id="grant-row">
       <tr>
-        <td><input data-field="email" type="email" aria-label="OAuth email" autocomplete="off" spellcheck="false"></td>
+        <td><div class="bearer-field">
+          <input data-field="email" type="email" aria-label="OAuth email" autocomplete="off" spellcheck="false">
+          <button class="btn-default disconnect-sessions" type="button" data-action="disconnect" title="Disconnect Cloudflare Access sessions for this email" aria-label="Disconnect Cloudflare Access sessions for this email" hidden><span aria-hidden="true">❌</span> Disconnect</button>
+        </div></td>
         <td><div class="bearer-field">
           <input data-field="client" type="password" aria-label="Client bearer" autocomplete="off" spellcheck="false">
           <button class="btn-default bearer-generate" type="button" data-action="generate" aria-label="Generate client bearer">Generate</button>

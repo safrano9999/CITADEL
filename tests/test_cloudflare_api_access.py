@@ -117,7 +117,7 @@ class AccessWebUiTests(unittest.IsolatedAsyncioTestCase):
         await self.webui.app({"type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1",
             "method": method, "scheme": "http", "path": path, "raw_path": path.encode(),
             "query_string": b"", "root_path": "", "server": ("localhost", 80), "client": ("test", 1),
-            "headers": [(b"x-citadel-token", token.encode()), *extra]}, receive, send)
+            "headers": [(b"x-citadel-token", token.encode()), (b"content-type", b"application/json"), *extra]}, receive, send)
         start = next(message for message in messages if message["type"] == "http.response.start")
         data = b"".join(message.get("body", b"") for message in messages if message["type"] == "http.response.body")
         self.assertEqual(dict(start["headers"])[b"cache-control"], b"no-store")
@@ -128,6 +128,28 @@ class AccessWebUiTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual((await self.call(method, token=""))[0], 401)
         self.token.return_value = ""
         self.assertEqual((await self.call())[0], 503)
+
+    async def test_disconnect_only_revokes_sessions_for_a_saved_email(self):
+        grants = {self.key: "grok@example.com;backend,client;backend"}
+        save_access(self.root, grants, revision(load_access(self.root)))
+        path = f"/api/cloudflare/access/{self.key}/disconnect"
+        payload = {"email": "Grok@example.com"}
+        with patch.object(self.webui, "get", side_effect=lambda key: {"CITADEL_CLOUDFLARE_ACCOUNT_ID": "account", "CLOUDFLARE_API_TOKEN": "api-token"}[key]), patch.object(self.webui.CloudflareAPI, "request", return_value=True) as remote:
+            for body, token, headers, expected in (
+                (payload, "", (), 401),
+                (payload, "admin-secret", [(b"sec-fetch-site", b"cross-site")], 403),
+                ({"email": "unlisted@example.com"}, "admin-secret", (), 409),
+                ({"email": "client"}, "admin-secret", (), 409),
+            ):
+                status, _ = await self.call("POST", body, token=token, extra=headers, path=path)
+                self.assertEqual(status, expected)
+            remote.assert_not_called()
+            self.assertEqual((await self.call("POST", payload, path=path))[0], 200)
+            remote.assert_called_once_with("POST", "/accounts/account/access/organizations/revoke_user",
+                                           payload={"email": "grok@example.com", "devices": False, "warp_session_reauth": False})
+            remote.return_value = False
+            self.assertEqual((await self.call("POST", payload, path=path))[0], 502)
+        self.assertEqual(load_access(self.root), grants)
 
     async def test_login_shell_contains_no_route_credentials(self):
         save_access(self.root, {self.key: "private-client;private-backend"}, revision(load_access(self.root)))

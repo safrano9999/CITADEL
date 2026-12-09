@@ -30,7 +30,8 @@ import core
 import health
 from webui_transport import bind_unix_socket, unix_socket_path, probe_target
 from runtime_state import prepare_state
-from cloudflare_api_access import management_view, save_access, revision
+from cloudflare_api_access import load_access, management_view, parse_entries, save_access, revision
+from providers.cloudflare_api import CloudflareAPI, CloudflareAPIError
 
 
 class EditTokenGuard:
@@ -270,6 +271,38 @@ def api_access_get(request: Request):
         return management_view(core.BASE_DIR)
     except (ValueError, OSError):
         raise HTTPException(status_code=409, detail="Cannot read private API access configuration. Check the JSON and file permissions.") from None
+
+
+@app.post("/api/cloudflare/access/{route_id}/disconnect")
+def disconnect_access_sessions(route_id: str, request: Request, payload: dict):
+    _require_access_admin(request)
+    email = payload.get("email")
+    if set(payload) != {"email"} or not isinstance(email, str) or len(email) > 254:
+        raise HTTPException(400, "Expected one saved OAuth email.")
+    email = email.strip().lower()
+    try:
+        entries = load_access(core.BASE_DIR).get(route_id, "")
+        allowed = email in parse_entries(entries).oauth
+    except (ValueError, OSError):
+        raise HTTPException(409, "Cannot read the saved access grants.") from None
+    if not allowed:
+        raise HTTPException(409, "Select a saved OAuth email on this route.")
+    account = get("CITADEL_CLOUDFLARE_ACCOUNT_ID")
+    token = get("CLOUDFLARE_API_TOKEN")
+    if not account or not token:
+        raise HTTPException(503, "Configure the Cloudflare account ID and management token.")
+    try:
+        confirmed = CloudflareAPI(token).request(
+            "POST", f"/accounts/{account}/access/organizations/revoke_user",
+            payload={"email": email, "devices": False, "warp_session_reauth": False},
+        )
+    except CloudflareAPIError as exc:
+        if exc.status_code == 403:
+            raise HTTPException(502, "Cloudflare denied session revocation for the management token.") from None
+        raise HTTPException(502, "Cloudflare did not confirm the disconnect.") from None
+    if confirmed is not True:
+        raise HTTPException(502, "Cloudflare did not confirm the disconnect.")
+    return {"ok": True}
 
 
 @app.put("/api/cloudflare/access")
