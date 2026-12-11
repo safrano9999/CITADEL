@@ -11,6 +11,11 @@
 .grant-table td { border-bottom: 1px solid var(--line); }
 .grant-table input { width: 100%; }
 .grant-table input[data-field="client"], .grant-table input[data-field="backend"] { font-family: monospace; }
+.bearer-field input[data-field="client"][type="text"],
+.bearer-field input[data-field="backend"][type="text"] {
+  font: 600 1rem/1.6 ui-monospace, Consolas, monospace;
+  font-variant-ligatures: none;
+}
 .grant-actions { width: 1%; white-space: nowrap; }
 #access-status { min-height: 1.5em; font-weight: 600; }
 @media (max-width: 600px) { .access-layout, .access-route { padding: 14px; } }
