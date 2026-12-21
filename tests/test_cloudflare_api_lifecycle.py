@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "functions"))
 sys.path.insert(0, str(ROOT / "functions/providers"))
 
-from cloudflare_api import CloudflareAPIError
+from cloudflare_api import CloudflareAPIError, merge_access_fields
 from cloudflare_api_policy import APISettings, route_id
 from cloudflare_api_access import parse_entries
 from cloudflare_api_state import table_from_settings
@@ -102,7 +102,7 @@ class FakeCloudflare:
     def update_access_app(self, account, identity, changes):
         self.event("app_update", changes)
         value = next(item for item in self.apps if item["id"] == identity)
-        value.update(deepcopy(changes))
+        value.update(merge_access_fields(value, deepcopy(changes)))
         return deepcopy(value)
 
     def delete_access_app(self, account, identity):
@@ -244,6 +244,36 @@ class APILifecycleTests(unittest.TestCase):
         oauth = next(app for app in self.api.apps if "oauth_configuration" in app)
         self.assertEqual(oauth["oauth_configuration"]["grant"], {
             "access_token_lifetime": "5m", "session_duration": "720h"})
+
+    def test_device_authorization_updates_existing_oauth_apps_on_full_scan(self):
+        config = self.settings()
+        self.apply(config)
+        app = next(app for app in self.api.apps if "oauth_configuration" in app)
+        origin = next(app for app in self.api.apps if " origin " in app["name"])
+        self.assertNotIn("oauth_configuration", origin)
+        oauth = app["oauth_configuration"]
+        self.assertEqual(oauth.pop("device_authorization"), {"enabled": True})
+        expected = deepcopy(app)
+        self.api.events.clear()
+        self.apply(config, add=True)
+        self.assertEqual(app, expected)
+
+        for enabled in (True, False, True):
+            with self.subTest(enabled=enabled):
+                self.api.events.clear()
+                selected = replace(config, oauth_device_authorization=enabled)
+                self.apply(selected)
+                expected["oauth_configuration"]["device_authorization"] = {"enabled": enabled}
+                self.assertEqual(app, expected)
+                self.assertEqual([kind for kind, _ in self.api.events], ["app_update"])
+                self.api.events.clear()
+                self.apply(selected)
+                self.assertEqual(self.api.events, [])
+
+        # Cloudflare may omit the field when disabled.
+        app["oauth_configuration"].pop("device_authorization")
+        self.apply(replace(config, oauth_device_authorization=False))
+        self.assertEqual(self.api.events, [])
 
     def test_callback_update_keeps_existing_grant_and_app_identity(self):
         config = self.settings()

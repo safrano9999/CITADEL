@@ -15,7 +15,7 @@ Environment=FASTAPI_HOST=0.0.0.0
 ExecStart=/usr/bin/python3 -E webui.py
 PassEnvironment=CITADEL_CLOUDFLARE_SERVERSIDE_PERSISTENCE
 PassEnvironment=CITADEL_CLOUDFLARE_ACCESS_SESSION_DURATION
-PassEnvironment=CITADEL_CLOUDFLARE_API_OAUTH
+PassEnvironment=CITADEL_CLOUDFLARE_API_OAUTH CITADEL_CLOUDFLARE_OAUTH_DEVICE_AUTHORIZATION
 PassEnvironment=CADDYFILE_BACKEND
 ExecStartPost=/usr/bin/python3 -E webui.py --wait-ready /usr/local/libexec/fedora45-wait-ready
 Restart=on-failure

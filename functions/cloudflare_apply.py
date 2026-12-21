@@ -114,6 +114,10 @@ def matching_fields(actual: dict[str, Any], expected: dict[str, Any]) -> bool:
     # Cloudflare adds metadata and may reorder email rules in its responses.
     for key, value in expected.items():
         current = actual.get(key)
+        if isinstance(value, dict) and isinstance(current, dict):
+            if not matching_fields(current, value):
+                return False
+            continue
         if isinstance(value, list) and isinstance(current, list):
             if key == "policies":
                 if any(not isinstance(item, dict) for item in current):
@@ -528,11 +532,12 @@ class APIReconciler:
         app = self.owned_apps.get(app_spec["name"])
         if app is not None and role == "oauth":
             # This is a creation preset, not a migration of issued grants or client sessions.
-            existing_grant = (app.get("oauth_configuration") or {}).get("grant")
-            if isinstance(existing_grant, dict):
-                app_spec["oauth_configuration"]["grant"] = deepcopy(existing_grant)
-            else:
-                app_spec["oauth_configuration"].pop("grant", None)
+            oauth_changes = app_spec["oauth_configuration"]
+            del oauth_changes["grant"]
+            # Access can omit the device grant when it is off.
+            current_oauth = app.get("oauth_configuration") or {}
+            if not self.settings.oauth_device_authorization and not current_oauth.get("device_authorization"):
+                del oauth_changes["device_authorization"]
             if "session_duration" in app:
                 app_spec["session_duration"] = app["session_duration"]
         policy = self.owned_policies.get(policy_spec["name"])

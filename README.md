@@ -764,6 +764,14 @@ Set `CITADEL_CLOUDFLARE_API_MODE=oauth` and
 Backend bearer mappings remain available in OAuth-only mode. A full scan applies
 mode changes and removes previously published routes for disabled modes.
 
+`CITADEL_CLOUDFLARE_OAUTH_DEVICE_AUTHORIZATION=1` in `env.example` enables the
+device authorization grant (RFC 8628) alongside redirect sign-in for published
+API-OAuth routes. A full scan applies this setting to new and existing OAuth
+applications. Set it to `0` to turn off device authorization. Clients that use
+the device flow show a verification URL and a code. Existing redirect clients
+continue to use the configured callbacks. Both flows use the route's email policy.
+[Cloudflare device authorization grant](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/managed-oauth/#device-authorization-grant)
+
 `CITADEL_CLOUDFLARE_OAUTH_GRANT_DURATION` is the creation preset for the OAuth
 grant (refresh-token session) on newly created API-OAuth applications. The default
 is `24h`; use whole hours from `1h` to `720h` (`720h` is thirty days). Access tokens

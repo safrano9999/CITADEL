@@ -909,6 +909,18 @@ class CloudflareProviderTests(unittest.TestCase):
         self.assertEqual(request.call_args_list[0].args, ("GET", "/accounts/account/access/apps/app-id"))
         self.assertEqual(request.call_args_list[1].kwargs["payload"], {**current, "name": "new"})
 
+    def test_device_authorization_update_keeps_other_live_oauth_fields(self):
+        api = CloudflareAPI("unused-test-token")
+        registered_clients = {"enabled": True, "allowed_uris": ["https://client.example/callback"]}
+        grant = {"access_token_lifetime": "5m", "session_duration": "72h"}
+        current = {"id": "app-id", "oauth_configuration": {
+            "enabled": True, "dynamic_client_registration": registered_clients, "grant": grant}}
+        update = {"device_authorization": {"enabled": True}}
+        with patch.object(api, "request", side_effect=[current, current]) as request:
+            api.update_access_app("account", "app-id", {"oauth_configuration": update})
+        payload = request.call_args_list[1].kwargs["payload"]
+        self.assertEqual(payload["oauth_configuration"], {**current["oauth_configuration"], **update})
+
     def test_access_update_rejects_identity_changes_before_put(self):
         api = CloudflareAPI("unused-test-token")
         with patch.object(api, "request", return_value={"id": "another-app"}) as request:

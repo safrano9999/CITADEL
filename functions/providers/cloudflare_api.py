@@ -9,6 +9,16 @@ import urllib.request
 from typing import Any
 
 
+def merge_access_fields(current: dict, changes: dict) -> dict:
+    """Overlay managed fields on the current Access resource, replacing lists in full."""
+    merged = dict(current)
+    for key, value in changes.items():
+        if isinstance(value, dict) and isinstance(current.get(key), dict):
+            value = merge_access_fields(current[key], value)
+        merged[key] = value
+    return merged
+
+
 class CloudflareAPIError(RuntimeError):
     def __init__(self, message: str, status_code: int | None = None) -> None:
         super().__init__(message)
@@ -248,7 +258,7 @@ class CloudflareAPI:
         current = self.request("GET", path)
         if not isinstance(current, dict) or current.get("id") != identity:
             raise CloudflareAPIError("Access resource identity changed during reconciliation")
-        result = self.request("PUT", path, payload={**current, **changes})
+        result = self.request("PUT", path, payload=merge_access_fields(current, changes))
         if not isinstance(result, dict) or result.get("id") != identity:
             raise CloudflareAPIError("Access update did not preserve the resource identity")
         return result

@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "functions"))
 
 from cloudflare_api_policy import (
-    OAUTH, OAUTH_GRANT_DURATION, OAUTH_WHITELIST, credential_headers, endpoint_path,
+    OAUTH, OAUTH_DEVICE_AUTHORIZATION, OAUTH_GRANT_DURATION, OAUTH_WHITELIST, credential_headers, endpoint_path,
     excluded_ports, hostnames, route_id, settings,
 )
 from cloudflare_api_access import parse_entries
@@ -45,6 +45,18 @@ class APIPolicyTests(unittest.TestCase):
             self.assertFalse(policy.allow_loopback)
         self.config["CITADEL_CLOUDFLARE_API_BEARER"] = "ignored-legacy-value"
         self.assertEqual(settings(self.root, self.config.get).modes, ("api-bearer", "api-oauth"))
+
+    def test_oauth_device_authorization_defaults_to_enabled(self):
+        for value, expected in ((None, True), ("", True), ("1", True), ("0", False)):
+            with self.subTest(value=value):
+                config = {OAUTH: "1"}
+                if value is not None:
+                    config[OAUTH_DEVICE_AUTHORIZATION] = value
+                policy = settings(self.root, config.get)
+                self.assertEqual(policy.oauth_device_authorization, expected)
+                self.assertTrue(policy.oauth)
+        with self.assertRaisesRegex(ValueError, OAUTH_DEVICE_AUTHORIZATION):
+            settings(self.root, {OAUTH: "1", OAUTH_DEVICE_AUTHORIZATION: "invalid"}.get)
 
     def test_keep_mcp_routes_defaults_to_one_and_accepts_explicit_zero(self):
         for value, expected in ((None, True), ("", True), ("1", True), ("0", False)):

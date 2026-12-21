@@ -18,6 +18,7 @@ from cloudflare_policy import normalize_hostname
 
 EXTENSION = "CLOUDFLARE-API"
 OAUTH = "CITADEL_CLOUDFLARE_API_OAUTH"
+OAUTH_DEVICE_AUTHORIZATION = "CITADEL_CLOUDFLARE_OAUTH_DEVICE_AUTHORIZATION"
 OAUTH_GRANT_DURATION = "CITADEL_CLOUDFLARE_OAUTH_GRANT_DURATION"
 AUTH_MODE = "CITADEL_CLOUDFLARE_API_MODE"
 OAUTH_WHITELIST = "CLOUDFLARE_OAUTH_Whitelist.json"
@@ -147,6 +148,7 @@ class APISettings:
     bearer: bool = True
     oauth_grant_duration: str = "24h"
     keep_mcp_routes: bool = True
+    oauth_device_authorization: bool = True
 
     @property
     def modes(self) -> tuple[str, ...]:
@@ -165,6 +167,9 @@ def settings(root: Path, get: Callable[[str, str], str]) -> APISettings:
     if mode not in {"both", "bearer", "oauth"}:
         raise ValueError(f"{AUTH_MODE} must be both, bearer or oauth")
     oauth = raw_oauth == "1" and mode != "bearer"
+    device_authorization = get(OAUTH_DEVICE_AUTHORIZATION, "1").strip() or "1"
+    if device_authorization not in {"0", "1"}:
+        raise ValueError(f"{OAUTH_DEVICE_AUTHORIZATION} must be 0 or 1")
     duration = get(OAUTH_GRANT_DURATION, "24h").strip() or "24h"
     if not re.fullmatch(r"[1-9][0-9]{0,2}h", duration) or int(duration[:-1]) > 720:
         raise ValueError(f"{OAUTH_GRANT_DURATION} must be whole hours between 1h and 720h")
@@ -208,4 +213,5 @@ def settings(root: Path, get: Callable[[str, str], str]) -> APISettings:
     return APISettings(enabled=True, oauth=oauth, bearer=mode != "oauth", excluded=excluded,
                        allowed_redirect_uris=tuple(dict.fromkeys(uris)),
                        allow_localhost=local, allow_loopback=loopback, errors=tuple(errors),
-                       oauth_grant_duration=duration, keep_mcp_routes=keep == "1")
+                       oauth_grant_duration=duration, keep_mcp_routes=keep == "1",
+                       oauth_device_authorization=device_authorization == "1")
