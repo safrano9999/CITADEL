@@ -13,6 +13,7 @@ import json
 import os
 from pathlib import Path
 import re
+import time
 from typing import Any
 
 from cloudflare_api import CloudflareAPI, CloudflareAPIError
@@ -488,10 +489,22 @@ class APIReconciler:
                     if keep and b.get("type") == "secret_text" and b["name"] not in secrets]
         self.remote = {**metadata, "bindings": retained + metadata["bindings"]}
         if not keep:
-            verified = self.api.worker_settings(self.account, self.name)
-            names = {b["name"] for b in (verified or {}).get("bindings", []) if b.get("type") == "secret_text"}
-            if names != set(secrets):
-                raise CloudflareAPIError("Worker secret synchronization could not be verified")
+            self._verify_secret_bindings(set(secrets))
+
+    def _verify_secret_bindings(self, expected):
+        # The settings endpoint can briefly return the previous Worker version.
+        for delay in (0, 1, 2, 4, 8, 15):
+            if delay:
+                time.sleep(delay)
+            settings = self.api.worker_settings(self.account, self.name)
+            bindings = (settings or {}).get("bindings", [])
+            actual = {binding["name"] for binding in bindings if binding.get("type") == "secret_text"}
+            if actual == expected:
+                return
+        raise CloudflareAPIError(
+            "Worker secret synchronization could not be verified "
+            f"({len(expected - actual)} missing, {len(actual - expected)} unexpected)"
+        )
 
     def quiesce(self):
         if not self.needed or self.add:

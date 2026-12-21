@@ -7,7 +7,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import DEFAULT, patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "functions"))
@@ -194,6 +194,22 @@ class APILifecycleTests(unittest.TestCase):
             self.api.update_tunnel_configuration("account", "tunnel", updated)
         participant.publish()
         return participant
+
+    def test_full_scan_accepts_delayed_secret_inventory_without_another_upload(self):
+        stale = {"bindings": [{"name": "OLD_SECRET", "type": "secret_text"}]}
+        # Preflight sees no Worker. Two post-upload reads lag before the real inventory arrives.
+        with patch.object(self.api, "worker_settings", wraps=self.api.worker_settings,
+                          side_effect=[None, None, stale, DEFAULT]), patch("cloudflare_apply.time.sleep") as sleep:
+            self.apply()
+        self.assertEqual(sleep.call_count, 2)
+        self.assertEqual(sum(kind == "worker_upload" for kind, _ in self.api.events), 1)
+        self.assertTrue(self.api.domains)
+
+    def test_full_scan_refuses_to_publish_with_unverified_secret_inventory(self):
+        with patch.object(self.api, "worker_settings", return_value=None), patch("cloudflare_apply.time.sleep"):
+            with self.assertRaisesRegex(CloudflareAPIError, "Worker secret synchronization could not be verified"):
+                self.apply()
+        self.assertEqual(self.api.domains, [])
 
     def test_removed_grants_delete_retained_worker_secrets_and_origins(self):
         config = self.settings()
