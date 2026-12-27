@@ -364,3 +364,27 @@ test("JWKS network failure is a service failure, not a new login challenge", asy
   assert.equal(response.headers.get("www-authenticate"), null);
   assert.equal(await response.text(), '{"error":"Identity verification unavailable"}');
 });
+
+test("chat errors expose recognized reasons only, without private upstream data", async () => {
+  const env = environment();
+  const config = JSON.parse(env.ROUTE_TABLE);
+  const id = "p3070_aaaaaaaaaaaaaaaaaaaa";
+  const path = "/v1/chat/completions";
+  config.hosts["api-3070.example.com"].routes.push({id, access_ref: id, access_revision: "e".repeat(64),
+    protocol: "rest", path: "/v1", operations: [{method: "POST", path}]});
+  env.ROUTE_TABLE = JSON.stringify(config);
+  env["ACCESS_" + id] = grant(id, bearer, "backend-rest");
+  for (const [status, message, expected, error] of [
+    [402, "Billing: insufficient_funds", 402, "Insufficient funds"],
+    [429, "free_tier_limit_reached", 429, "Free tier limit reached"],
+    [500, "ContextWindowExceededError", 400, "Context length exceeded"],
+    [500, "'NoneType' object has no attribute '__aiter__'", 502, "Missing upstream stream"],
+    [500, "Unexpected", 500, "Upstream rejected request"],
+    [403, "invalid_image_format", 502, "Upstream rejected request"],
+  ]) {
+    const response = await handle(request(path), env,
+      () => Response.json({error: {message: message + " PRIVATE"}}, {status}));
+    assert.equal(response.status, expected);
+    assert.deepEqual(await response.json(), {error});
+  }
+});

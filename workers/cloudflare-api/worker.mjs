@@ -12,6 +12,44 @@ const outputHeaders = ["content-type", "content-encoding", "content-disposition"
   "last-modified", "accept-ranges", "content-range", "mcp-protocol-version"];
 const adminPaths = ["/api/cloudflare", "/api/scan", "/api/extensions", "/api/settings"];
 
+// Return only stable diagnostics from an authenticated chat completion.
+// Never relay upstream text, URLs, request bodies, account identifiers or keys.
+async function chatFailure(upstream, path, method, protocol) {
+  const fallback = "Upstream rejected request";
+  const status = upstream.status;
+  const body = upstream.body;
+  if (!body) return fallback;
+  if (method !== "POST" || protocol !== "rest" || path !== "/v1/chat/completions" ||
+      ![400, 402, 413, 429, 500, 502, 503].includes(status)) {
+    await body.cancel();
+    return fallback;
+  }
+  const reader = body.getReader();
+  try {
+    let text = "";
+    const decoder = new TextDecoder();
+    while (text.length < 16384) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      text += decoder.decode(value.subarray(0, 16384 - text.length), { stream: true });
+    }
+    if (status === 402 && /insufficient[_ ]funds/i.test(text)) return "Insufficient funds";
+    if (status === 429 && /free_tier_limit_reached/i.test(text)) return "Free tier limit reached";
+    if (status === 429) return "Rate limit reached";
+    if ([400, 413, 500].includes(status) &&
+        /context_length_exceeded|ContextWindowExceededError|maximum context length is \d+ tokens/i.test(text))
+      return "Context length exceeded";
+    if (status === 400 && /invalid_image_format/i.test(text)) return "Invalid image format";
+    if (status >= 500 && /NoneType.{1,60}__aiter__/.test(text)) return "Missing upstream stream";
+    if (status >= 500 && /No healthy deployments/i.test(text)) return "No healthy deployments";
+    return fallback;
+  } catch {
+    return fallback;
+  } finally {
+    await reader.cancel().catch(() => {});
+  }
+}
+
 function deny(status, error) {
   return Response.json({ error }, { status, headers: {
     "cache-control": "no-store", ...(status === 401 ? { "www-authenticate": 'Bearer realm="citadel-api"' } : {}),
@@ -357,8 +395,10 @@ export async function handle(request, env, fetcher = fetch) {
       return deny(502, "Upstream redirect refused");
     }
     if (upstream.status >= 400) {
-      await upstream.body?.cancel();
-      return deny([401, 403].includes(upstream.status) ? 502 : upstream.status, "Upstream rejected request");
+      const reason = await chatFailure(upstream, url.pathname, request.method, route.protocol);
+      const status = reason === "Context length exceeded" ? 400 :
+        reason === "Missing upstream stream" ? 502 : [401, 403].includes(upstream.status) ? 502 : upstream.status;
+      return deny(status, reason);
     }
     const responseHeaders = new Headers({ "cache-control": "no-store", "x-content-type-options": "nosniff" });
     for (const name of outputHeaders) if (upstream.headers.has(name)) responseHeaders.set(name, upstream.headers.get(name));
